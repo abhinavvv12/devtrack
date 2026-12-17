@@ -337,7 +337,7 @@ const deleteIssue = async (req, res, next) => {
     if (!project) {
       return res.status(404).json({
         success: false,
-        message: "Project not found",
+        message: "You are not allowed to delete this issue",
       });
     }
 

@@ -368,7 +368,7 @@ const deleteTask = async (req, res, next) => {
     if (!project) {
       return res.status(404).json({
         success: false,
-        message: "Project not found",
+        message: "You are not Authorized to delete this task",
       });
     }
 
