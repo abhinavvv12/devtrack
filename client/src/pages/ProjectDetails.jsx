@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../services/api";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 import ProjectForm from "../components/projects/ProjectForm";
 import TaskForm from "../components/tasks/TaskForm";
@@ -31,12 +31,9 @@ export default function ProjectDetails() {
   const [success, setSuccess] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Fetch project, tasks and issues
+  // Fetch project, tasks and issues after user actions.
   const fetchProjectData = useCallback(async () => {
     try {
-      setLoading(true);
-      setError("");
-
       const [projectResponse, taskResponse, issueResponse] =
         await Promise.all([
           api.get(`/projects/${projectId}`),
@@ -47,6 +44,7 @@ export default function ProjectDetails() {
       setProject(projectResponse.data.project);
       setTasks(taskResponse.data.tasks || []);
       setIssues(issueResponse.data.issues || []);
+      setError("");
     } catch (err) {
       if (err.response?.status === 401) {
         logout();
@@ -57,16 +55,55 @@ export default function ProjectDetails() {
       setError(
         err.response?.data?.message || "Unable to load project data."
       );
-    } finally {
-      setLoading(false);
     }
   }, [projectId, logout, navigate]);
 
+  // Initial project data loading.
   useEffect(() => {
-    fetchProjectData();
-  }, [fetchProjectData]);
+    let cancelled = false;
 
-  // Add team member
+    const loadProjectData = async () => {
+      try {
+        const [projectResponse, taskResponse, issueResponse] =
+          await Promise.all([
+            api.get(`/projects/${projectId}`),
+            api.get(`/projects/${projectId}/tasks`),
+            api.get(`/projects/${projectId}/issues`),
+          ]);
+
+        if (cancelled) return;
+
+        setProject(projectResponse.data.project);
+        setTasks(taskResponse.data.tasks || []);
+        setIssues(issueResponse.data.issues || []);
+        setError("");
+      } catch (err) {
+        if (cancelled) return;
+
+        if (err.response?.status === 401) {
+          logout();
+          navigate("/login", { replace: true });
+          return;
+        }
+
+        setError(
+          err.response?.data?.message || "Unable to load project data."
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadProjectData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, logout, navigate]);
+
+  // Add team member.
   const handleAddMember = async (e) => {
     e.preventDefault();
 
@@ -101,7 +138,7 @@ export default function ProjectDetails() {
     }
   };
 
-  // Remove team member
+  // Remove team member.
   const handleRemoveMember = async (userId) => {
     const confirmed = window.confirm(
       "Are you sure you want to remove this team member? Their task and issue assignments will be cleared."
@@ -133,14 +170,14 @@ export default function ProjectDetails() {
     }
   };
 
-  // Create task
+  // Create task.
   const handleCreateTask = async (taskData) => {
     await api.post(`/projects/${projectId}/tasks`, taskData);
     setShowTaskForm(false);
     await fetchProjectData();
   };
 
-  // Update task status
+  // Update task status.
   const handleStatusChange = async (taskId, status) => {
     try {
       setActionLoading(true);
@@ -159,7 +196,7 @@ export default function ProjectDetails() {
     }
   };
 
-  // Delete task
+  // Delete task.
   const handleDeleteTask = async (taskId) => {
     if (!window.confirm("Delete this task?")) return;
 
@@ -177,14 +214,14 @@ export default function ProjectDetails() {
     }
   };
 
-  // Create issue
+  // Create issue.
   const handleCreateIssue = async (issueData) => {
     await api.post(`/projects/${projectId}/issues`, issueData);
     setShowIssueForm(false);
     await fetchProjectData();
   };
 
-  // Update issue status
+  // Update issue status.
   const handleIssueStatusChange = async (issueId, status) => {
     try {
       setActionLoading(true);
@@ -203,7 +240,7 @@ export default function ProjectDetails() {
     }
   };
 
-  // Delete issue
+  // Delete issue.
   const handleDeleteIssue = async (issueId) => {
     if (!window.confirm("Delete this issue?")) return;
 
@@ -221,7 +258,7 @@ export default function ProjectDetails() {
     }
   };
 
-  // Update project
+  // Update project.
   const handleUpdateProject = async (projectData) => {
     try {
       setActionLoading(true);
@@ -249,7 +286,7 @@ export default function ProjectDetails() {
     }
   };
 
-  // Delete project
+  // Delete project.
   const handleDeleteProject = async () => {
     if (
       !window.confirm(
@@ -299,8 +336,7 @@ export default function ProjectDetails() {
   const currentUserId = user?._id || user?.id;
   const ownerId = project.owner?._id || project.owner;
 
-  const isOwner =
-    String(ownerId) === String(currentUserId);
+  const isOwner = String(ownerId) === String(currentUserId);
 
   const members = project.members || [];
 

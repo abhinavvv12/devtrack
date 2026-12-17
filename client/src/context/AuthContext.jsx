@@ -1,14 +1,7 @@
 
-import {
-  createContext,
-  useContext,
-  useState,
-  useCallback,
-} from "react";
-
+import { useState, useCallback } from "react";
+import AuthContext from "./authContextValue";
 import api, { setAuthToken } from "../services/api";
-
-const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -16,6 +9,7 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (credentials) => {
     setLoading(true);
+
     try {
       const { data } = await api.post("/auth/login", credentials);
       setAuthToken(data.token);
@@ -28,6 +22,7 @@ export function AuthProvider({ children }) {
 
   const register = useCallback(async (userData) => {
     setLoading(true);
+
     try {
       const { data } = await api.post("/auth/register", userData);
 
@@ -48,18 +43,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, register, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
-
-  return context;
 }

@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 export default function ProjectForm({
   project = null,
@@ -9,24 +9,14 @@ export default function ProjectForm({
 }) {
   const isEditing = Boolean(project);
 
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-    status: "active",
-  });
+  const [formData, setFormData] = useState(() => ({
+    name: project?.name || "",
+    description: project?.description || "",
+    status: project?.status || "active",
+  }));
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (project) {
-      setFormData({
-        name: project.name || "",
-        description: project.description || "",
-        status: project.status || "active",
-      });
-    }
-  }, [project]);
 
   const handleChange = (e) => {
     setFormData((prev) => ({
@@ -74,7 +64,6 @@ export default function ProjectForm({
         <label className="mb-2 block text-sm font-medium text-gray-700">
           Project Name
         </label>
-
         <input
           type="text"
           name="name"
@@ -91,7 +80,6 @@ export default function ProjectForm({
         <label className="mb-2 block text-sm font-medium text-gray-700">
           Description
         </label>
-
         <textarea
           name="description"
           value={formData.description}
@@ -107,7 +95,6 @@ export default function ProjectForm({
         <label className="mb-2 block text-sm font-medium text-gray-700">
           Project Status
         </label>
-
         <select
           name="status"
           value={formData.status}

@@ -2,15 +2,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import ProjectForm from "../components/projects/ProjectForm";
 import ProjectCard from "../components/projects/ProjectCard";
 
 const initialStats = {
   totalProjects: 0,
   totalTasks: 0,
-  tasksByStatus: { todo: 0, inProgress: 0, done: 0 },
   totalIssues: 0,
+  tasksByStatus: {
+    todo: 0,
+    inProgress: 0,
+    done: 0,
+  },
   issuesByStatus: {
     open: 0,
     inProgress: 0,
@@ -24,6 +28,27 @@ const initialStats = {
     critical: 0,
   },
 };
+
+async function getDashboardData() {
+  const [statsResponse, projectsResponse] = await Promise.all([
+    api.get("/dashboard/stats"),
+    api.get("/projects"),
+  ]);
+
+  const dashboardData = statsResponse.data;
+  const projectData = projectsResponse.data;
+
+  return {
+    stats: dashboardData.stats || initialStats,
+    recentTasks: dashboardData.recentTasks || [],
+    recentIssues: dashboardData.recentIssues || [],
+    projects: Array.isArray(projectData.projects)
+      ? projectData.projects
+      : Array.isArray(projectData)
+        ? projectData
+        : [],
+  };
+}
 
 function StatCard({ title, value, subtitle, icon }) {
   return (
@@ -71,31 +96,15 @@ export default function Dashboard() {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
 
-  const fetchDashboard = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
+  const applyDashboardData = useCallback((data) => {
+    setStats(data.stats);
+    setRecentTasks(data.recentTasks);
+    setRecentIssues(data.recentIssues);
+    setProjects(data.projects);
+  }, []);
 
-      const [statsResponse, projectsResponse] = await Promise.all([
-        api.get("/dashboard/stats"),
-        api.get("/projects"),
-      ]);
-
-      const dashboardData = statsResponse.data;
-
-      setStats(dashboardData.stats || initialStats);
-      setRecentTasks(dashboardData.recentTasks || []);
-      setRecentIssues(dashboardData.recentIssues || []);
-
-      const projectData = projectsResponse.data;
-      setProjects(
-        Array.isArray(projectData.projects)
-          ? projectData.projects
-          : Array.isArray(projectData)
-            ? projectData
-            : []
-      );
-    } catch (err) {
+  const handleLoadError = useCallback(
+    (err) => {
       if (err.response?.status === 401) {
         logout();
         navigate("/login", { replace: true });
@@ -103,17 +112,56 @@ export default function Dashboard() {
       }
 
       setError(
-        err.response?.data?.message ||
-        "Unable to load dashboard data."
+        err.response?.data?.message || "Unable to load dashboard data."
       );
+    },
+    [logout, navigate]
+  );
+
+  // Initial dashboard load.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadDashboard() {
+      try {
+        const data = await getDashboardData();
+
+        if (cancelled) return;
+
+        applyDashboardData(data);
+        setError("");
+      } catch (err) {
+        if (!cancelled) {
+          handleLoadError(err);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadDashboard();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [applyDashboardData, handleLoadError]);
+
+  // Reusable refresh for retry and after creating a project.
+  const fetchDashboard = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await getDashboardData();
+      applyDashboardData(data);
+    } catch (err) {
+      handleLoadError(err);
     } finally {
       setLoading(false);
     }
-  }, [logout, navigate]);
-
-  useEffect(() => {
-    fetchDashboard();
-  }, [fetchDashboard]);
+  }, [applyDashboardData, handleLoadError]);
 
   const handleCreateProject = async (projectData) => {
     try {
@@ -123,8 +171,6 @@ export default function Dashboard() {
 
       setShowForm(false);
       await fetchDashboard();
-    } catch (err) {
-      throw err;
     } finally {
       setProjectLoading(false);
     }
@@ -211,7 +257,6 @@ export default function Dashboard() {
           />
         </div>
 
-        {/* Project management */}
         <section className="mt-10">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -273,25 +318,58 @@ export default function Dashboard() {
           )}
         </section>
 
-        {/* Task progress */}
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
           <section className="rounded-xl border bg-white p-6 shadow-sm">
             <h3 className="mb-6 text-lg font-bold">Task Progress</h3>
-            <StatusRow label="To Do" value={stats.tasksByStatus.todo} total={stats.totalTasks} color="bg-gray-400" />
-            <StatusRow label="In Progress" value={stats.tasksByStatus.inProgress} total={stats.totalTasks} color="bg-blue-500" />
-            <StatusRow label="Completed" value={stats.tasksByStatus.done} total={stats.totalTasks} color="bg-green-500" />
+            <StatusRow
+              label="To Do"
+              value={stats.tasksByStatus.todo}
+              total={stats.totalTasks}
+              color="bg-gray-400"
+            />
+            <StatusRow
+              label="In Progress"
+              value={stats.tasksByStatus.inProgress}
+              total={stats.totalTasks}
+              color="bg-blue-500"
+            />
+            <StatusRow
+              label="Completed"
+              value={stats.tasksByStatus.done}
+              total={stats.totalTasks}
+              color="bg-green-500"
+            />
           </section>
 
           <section className="rounded-xl border bg-white p-6 shadow-sm">
             <h3 className="mb-6 text-lg font-bold">Issue Overview</h3>
-            <StatusRow label="Open" value={stats.issuesByStatus.open} total={stats.totalIssues} color="bg-red-500" />
-            <StatusRow label="In Progress" value={stats.issuesByStatus.inProgress} total={stats.totalIssues} color="bg-blue-500" />
-            <StatusRow label="Resolved" value={stats.issuesByStatus.resolved} total={stats.totalIssues} color="bg-green-500" />
-            <StatusRow label="Closed" value={stats.issuesByStatus.closed} total={stats.totalIssues} color="bg-gray-400" />
+            <StatusRow
+              label="Open"
+              value={stats.issuesByStatus.open}
+              total={stats.totalIssues}
+              color="bg-red-500"
+            />
+            <StatusRow
+              label="In Progress"
+              value={stats.issuesByStatus.inProgress}
+              total={stats.totalIssues}
+              color="bg-blue-500"
+            />
+            <StatusRow
+              label="Resolved"
+              value={stats.issuesByStatus.resolved}
+              total={stats.totalIssues}
+              color="bg-green-500"
+            />
+            <StatusRow
+              label="Closed"
+              value={stats.issuesByStatus.closed}
+              total={stats.totalIssues}
+              color="bg-gray-400"
+            />
           </section>
         </div>
 
-        {/* Issue severity */}
         <section className="mt-8 rounded-xl border bg-white p-6 shadow-sm">
           <h3 className="mb-5 text-lg font-bold">Issue Severity</h3>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -311,7 +389,6 @@ export default function Dashboard() {
           </div>
         </section>
 
-        {/* Recent tasks */}
         <section className="mt-8 rounded-xl border bg-white p-6 shadow-sm">
           <h3 className="mb-5 text-lg font-bold">Recent Tasks</h3>
           {recentTasks.length === 0 ? (
@@ -319,11 +396,15 @@ export default function Dashboard() {
           ) : (
             <div className="space-y-4">
               {recentTasks.map((task) => (
-                <div key={task._id} className="flex flex-wrap justify-between gap-3 border-b pb-4 last:border-0">
+                <div
+                  key={task._id}
+                  className="flex flex-wrap justify-between gap-3 border-b pb-4 last:border-0"
+                >
                   <div>
                     <p className="font-medium">{task.title}</p>
                     <p className="text-sm text-gray-500">
-                      {task.project?.name || "Unknown project"} · {task.assignedTo?.name || "Unassigned"}
+                      {task.project?.name || "Unknown project"} ·{" "}
+                      {task.assignedTo?.name || "Unassigned"}
                     </p>
                   </div>
                   <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs text-indigo-700">
@@ -335,7 +416,6 @@ export default function Dashboard() {
           )}
         </section>
 
-        {/* Recent issues */}
         <section className="mt-8 rounded-xl border bg-white p-6 shadow-sm">
           <h3 className="mb-5 text-lg font-bold">Recent Issues</h3>
           {recentIssues.length === 0 ? (
@@ -343,11 +423,15 @@ export default function Dashboard() {
           ) : (
             <div className="space-y-4">
               {recentIssues.map((issue) => (
-                <div key={issue._id} className="flex flex-wrap justify-between gap-3 border-b pb-4 last:border-0">
+                <div
+                  key={issue._id}
+                  className="flex flex-wrap justify-between gap-3 border-b pb-4 last:border-0"
+                >
                   <div>
                     <p className="font-medium">{issue.title}</p>
                     <p className="text-sm text-gray-500">
-                      {issue.project?.name || "Unknown project"} · Reported by {issue.reportedBy?.name || "Unknown"}
+                      {issue.project?.name || "Unknown project"} · Reported by{" "}
+                      {issue.reportedBy?.name || "Unknown"}
                     </p>
                   </div>
                   <span className="rounded-full bg-red-50 px-3 py-1 text-xs text-red-700">

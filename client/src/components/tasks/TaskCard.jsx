@@ -25,14 +25,12 @@ export default function TaskCard({ task, onStatusChange, onDelete }) {
     done: "bg-green-100 text-green-700",
   };
 
-  // Fetch project members
   useEffect(() => {
     const fetchMembers = async () => {
       try {
         const response = await api.get(`/projects/${projectId}`);
-
         setMembers(response.data.project.members || []);
-      } catch (err) {
+      } catch {
         setError("Unable to load team members.");
       }
     };
@@ -40,12 +38,7 @@ export default function TaskCard({ task, onStatusChange, onDelete }) {
     fetchMembers();
   }, [projectId]);
 
-  // Keep assignment in sync with refreshed task data
-  useEffect(() => {
-    setAssignedTo(task.assignedTo?._id || task.assignedTo || "");
-  }, [task.assignedTo]);
 
-  // Change task assignment
   const handleAssignmentChange = async (e) => {
     const newAssigneeId = e.target.value;
 
@@ -53,12 +46,9 @@ export default function TaskCard({ task, onStatusChange, onDelete }) {
       setAssignmentLoading(true);
       setError("");
 
-      await api.put(
-        `/projects/${projectId}/tasks/${task._id}`,
-        {
-          assignedTo: newAssigneeId || null,
-        }
-      );
+      await api.put(`/projects/${projectId}/tasks/${task._id}`, {
+        assignedTo: newAssigneeId || null,
+      });
 
       setAssignedTo(newAssigneeId);
     } catch (err) {
@@ -78,7 +68,6 @@ export default function TaskCard({ task, onStatusChange, onDelete }) {
           <h3 className="text-base font-bold text-gray-900">
             {task.title}
           </h3>
-
           <p className="mt-2 text-sm text-gray-500">
             {task.description || "No description provided."}
           </p>
@@ -138,7 +127,6 @@ export default function TaskCard({ task, onStatusChange, onDelete }) {
         </div>
       </div>
 
-      {/* Task assignment */}
       <div className="mt-4 border-t border-gray-100 pt-4">
         <label
           htmlFor={`assignee-${task._id}`}
@@ -170,9 +158,7 @@ export default function TaskCard({ task, onStatusChange, onDelete }) {
         )}
 
         {error && (
-          <p className="mt-2 text-xs text-red-600">
-            {error}
-          </p>
+          <p className="mt-2 text-xs text-red-600">{error}</p>
         )}
       </div>
     </div>
