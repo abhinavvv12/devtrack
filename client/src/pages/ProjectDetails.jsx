@@ -1,8 +1,10 @@
-import ProjectForm from "../components/projects/ProjectForm";
+
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
+
+import ProjectForm from "../components/projects/ProjectForm";
 import TaskForm from "../components/tasks/TaskForm";
 import TaskCard from "../components/tasks/TaskCard";
 import IssueForm from "../components/issues/IssueForm";
@@ -21,9 +23,15 @@ export default function ProjectDetails() {
   const [showTaskForm, setShowTaskForm] = useState(false);
   const [showIssueForm, setShowIssueForm] = useState(false);
   const [showProjectForm, setShowProjectForm] = useState(false);
+
+  const [memberEmail, setMemberEmail] = useState("");
+  const [memberLoading, setMemberLoading] = useState(false);
+
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
+  // Fetch project, tasks and issues
   const fetchProjectData = useCallback(async () => {
     try {
       setLoading(true);
@@ -47,8 +55,7 @@ export default function ProjectDetails() {
       }
 
       setError(
-        err.response?.data?.message ||
-        "Unable to load project data."
+        err.response?.data?.message || "Unable to load project data."
       );
     } finally {
       setLoading(false);
@@ -58,6 +65,73 @@ export default function ProjectDetails() {
   useEffect(() => {
     fetchProjectData();
   }, [fetchProjectData]);
+
+  // Add team member
+  const handleAddMember = async (e) => {
+    e.preventDefault();
+
+    if (!memberEmail.trim()) {
+      setError("Please enter a registered user's email.");
+      return;
+    }
+
+    try {
+      setMemberLoading(true);
+      setError("");
+      setSuccess("");
+
+      const response = await api.post(
+        `/projects/${projectId}/members`,
+        { email: memberEmail.trim() }
+      );
+
+      setProject((prev) => ({
+        ...prev,
+        members: response.data.members,
+      }));
+
+      setMemberEmail("");
+      setSuccess("Team member added successfully.");
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to add team member."
+      );
+    } finally {
+      setMemberLoading(false);
+    }
+  };
+
+  // Remove team member
+  const handleRemoveMember = async (userId) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to remove this team member? Their task and issue assignments will be cleared."
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setMemberLoading(true);
+      setError("");
+      setSuccess("");
+
+      const response = await api.delete(
+        `/projects/${projectId}/members/${userId}`
+      );
+
+      setProject((prev) => ({
+        ...prev,
+        members: response.data.members,
+      }));
+
+      setSuccess("Team member removed successfully.");
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to remove team member."
+      );
+    } finally {
+      setMemberLoading(false);
+    }
+  };
 
   // Create task
   const handleCreateTask = async (taskData) => {
@@ -93,9 +167,7 @@ export default function ProjectDetails() {
       setActionLoading(true);
       setError("");
 
-      await api.delete(
-        `/projects/${projectId}/tasks/${taskId}`
-      );
+      await api.delete(`/projects/${projectId}/tasks/${taskId}`);
 
       await fetchProjectData();
     } catch (err) {
@@ -139,9 +211,7 @@ export default function ProjectDetails() {
       setActionLoading(true);
       setError("");
 
-      await api.delete(
-        `/projects/${projectId}/issues/${issueId}`
-      );
+      await api.delete(`/projects/${projectId}/issues/${issueId}`);
 
       await fetchProjectData();
     } catch (err) {
@@ -162,8 +232,13 @@ export default function ProjectDetails() {
         projectData
       );
 
-      setProject(response.data.project);
+      setProject((prev) => ({
+        ...prev,
+        ...response.data.project,
+      }));
+
       setShowProjectForm(false);
+      setSuccess("Project updated successfully.");
     } catch (err) {
       setError(
         err.response?.data?.message || "Unable to update project."
@@ -210,6 +285,7 @@ export default function ProjectDetails() {
         <p className="text-red-600">
           {error || "Project not found."}
         </p>
+
         <button
           onClick={() => navigate("/dashboard")}
           className="mt-4 text-indigo-600 underline"
@@ -220,11 +296,17 @@ export default function ProjectDetails() {
     );
   }
 
+  const currentUserId = user?._id || user?.id;
+  const ownerId = project.owner?._id || project.owner;
+
+  const isOwner =
+    String(ownerId) === String(currentUserId);
+
+  const members = project.members || [];
+
   const completedTasks = tasks.filter(
     (task) => task.status === "done"
   ).length;
-  console.log("Project owner:", project.owner);
-  console.log("Logged-in user:", user);
 
   const openIssues = issues.filter(
     (issue) => issue.status === "open"
@@ -265,6 +347,19 @@ export default function ProjectDetails() {
           </div>
         )}
 
+        {success && (
+          <div className="mb-6 flex items-center justify-between gap-3 rounded-lg bg-green-50 p-4 text-sm text-green-700">
+            <span>{success}</span>
+            <button
+              onClick={() => setSuccess("")}
+              className="font-bold"
+              aria-label="Dismiss success message"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* Project information */}
         <section className="rounded-xl border bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -273,6 +368,7 @@ export default function ProjectDetails() {
                 <span className="rounded-lg bg-indigo-50 p-3 text-2xl">
                   📁
                 </span>
+
                 <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold capitalize text-green-700">
                   {project.status}
                 </span>
@@ -287,27 +383,27 @@ export default function ProjectDetails() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-3">
-              {String(project.owner?._id || project.owner) === String(user?._id || user.id ) && (
-                <>
-                  <button
-                    onClick={() => setShowProjectForm(true)}
-                    className="rounded-lg border border-indigo-200 px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50"
-                  >
-                    Edit Project
-                  </button>
+            {isOwner && (
+              <div className="flex flex-wrap gap-3">
+                <button
+                  onClick={() => setShowProjectForm(true)}
+                  className="rounded-lg border border-indigo-200 px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50"
+                >
+                  Edit Project
+                </button>
 
-                  <button
-                    onClick={handleDeleteProject}
-                    className="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
-                  >
-                    Delete Project
-                  </button>
-                </>
-              )}
-            </div>
+                <button
+                  onClick={handleDeleteProject}
+                  className="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                >
+                  Delete Project
+                </button>
+              </div>
+            )}
           </div>
         </section>
+
+        {/* Edit project form */}
         {showProjectForm && (
           <section className="mt-6 rounded-xl border bg-white p-6 shadow-sm">
             <h3 className="mb-5 text-lg font-bold">
@@ -322,11 +418,106 @@ export default function ProjectDetails() {
           </section>
         )}
 
+        {/* Team management */}
+        <section className="mt-6 rounded-xl border bg-white p-6 shadow-sm">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">
+                Project Team
+              </h2>
+              <p className="mt-1 text-sm text-gray-500">
+                {members.length} team member
+                {members.length !== 1 ? "s" : ""}
+              </p>
+            </div>
+          </div>
+
+          {/* Add member form - owner only */}
+          {isOwner && (
+            <form
+              onSubmit={handleAddMember}
+              className="mb-6 flex flex-col gap-3 sm:flex-row"
+            >
+              <input
+                type="email"
+                value={memberEmail}
+                onChange={(e) => setMemberEmail(e.target.value)}
+                placeholder="Enter registered user's email"
+                required
+                className="min-w-0 flex-1 rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              />
+
+              <button
+                type="submit"
+                disabled={memberLoading}
+                className="rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {memberLoading ? "Please wait..." : "+ Add Member"}
+              </button>
+            </form>
+          )}
+
+          {/* Member list */}
+          {members.length === 0 ? (
+            <div className="rounded-lg border border-dashed p-8 text-center text-sm text-gray-500">
+              No team members found.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {members.map((member) => {
+                const memberId = member._id || member.id;
+                const isProjectOwner =
+                  String(memberId) === String(ownerId);
+
+                return (
+                  <div
+                    key={memberId}
+                    className="flex items-center justify-between gap-3 rounded-lg border p-4"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700">
+                        {member.name?.charAt(0)?.toUpperCase() || "U"}
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-gray-800">
+                          {member.name}
+                        </p>
+                        <p className="truncate text-sm text-gray-500">
+                          {member.email}
+                        </p>
+
+                        {isProjectOwner && (
+                          <span className="text-xs font-semibold text-indigo-600">
+                            Project Owner
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {isOwner && !isProjectOwner && (
+                      <button
+                        onClick={() => handleRemoveMember(memberId)}
+                        disabled={memberLoading}
+                        className="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
         {/* Overview statistics */}
         <section className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <div className="rounded-xl border bg-white p-5">
             <p className="text-sm text-gray-500">Total Tasks</p>
-            <h3 className="mt-2 text-3xl font-bold">{tasks.length}</h3>
+            <h3 className="mt-2 text-3xl font-bold">
+              {tasks.length}
+            </h3>
           </div>
 
           <div className="rounded-xl border bg-white p-5">
