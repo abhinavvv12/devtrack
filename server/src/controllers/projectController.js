@@ -1,7 +1,10 @@
+
 const mongoose = require("mongoose");
+
 const Project = require("../models/Project");
 const Task = require("../models/Task");
 const Issue = require("../models/Issue");
+const User = require("../models/User");
 
 // Create project
 const createProject = async (req, res, next) => {
@@ -46,7 +49,7 @@ const createProject = async (req, res, next) => {
   }
 };
 
-// Get projects belonging to the logged-in user
+// Get projects belonging to logged-in user
 const getProjects = async (req, res, next) => {
   try {
     const projects = await Project.find({
@@ -202,7 +205,6 @@ const deleteProject = async (req, res, next) => {
       });
     }
 
-    // Remove associated records before deleting the project.
     await Task.deleteMany({ project: id });
     await Issue.deleteMany({ project: id });
     await project.deleteOne();
@@ -216,10 +218,152 @@ const deleteProject = async (req, res, next) => {
   }
 };
 
+// Add team member (owner only)
+const addProjectMember = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { email } = req.body || {};
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid project ID",
+      });
+    }
+
+    if (!email || typeof email !== "string" || !email.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid email is required",
+      });
+    }
+
+    const project = await Project.findOne({
+      _id: id,
+      owner: req.user.id,
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found or you are not the owner",
+      });
+    }
+
+    const member = await User.findOne({
+      email: email.trim().toLowerCase(),
+    });
+
+    if (!member) {
+      return res.status(404).json({
+        success: false,
+        message: "No registered user found with this email",
+      });
+    }
+
+    const alreadyMember = project.members.some(
+      (memberId) => memberId.equals(member._id)
+    );
+
+    if (alreadyMember) {
+      return res.status(409).json({
+        success: false,
+        message: "User is already a project member",
+      });
+    }
+
+    project.members.push(member._id);
+    await project.save();
+
+    await project.populate("members", "name email");
+
+    res.status(200).json({
+      success: true,
+      message: "Team member added successfully",
+      members: project.members,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Remove team member (owner only)
+const removeProjectMember = async (req, res, next) => {
+  try {
+    const { id, userId } = req.params;
+
+    if (
+      !mongoose.isValidObjectId(id) ||
+      !mongoose.isValidObjectId(userId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid project or user ID",
+      });
+    }
+
+    const project = await Project.findOne({
+      _id: id,
+      owner: req.user.id,
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found or you are not the owner",
+      });
+    }
+
+    if (String(project.owner) === String(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Project owner cannot be removed",
+      });
+    }
+
+    const isMember = project.members.some(
+      (memberId) => memberId.equals(userId)
+    );
+
+    if (!isMember) {
+      return res.status(404).json({
+        success: false,
+        message: "User is not a member of this project",
+      });
+    }
+
+    project.members.pull(userId);
+    await project.save();
+
+    // Clear assignments belonging to the removed member.
+    await Task.updateMany(
+      { project: id, assignedTo: userId },
+      { $set: { assignedTo: null } }
+    );
+
+    await Issue.updateMany(
+      { project: id, assignedTo: userId },
+      { $set: { assignedTo: null } }
+    );
+
+    await project.populate("members", "name email");
+
+    res.status(200).json({
+      success: true,
+      message: "Team member removed successfully",
+      members: project.members,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createProject,
   getProjects,
   getProjectById,
   updateProject,
   deleteProject,
+  addProjectMember,
+  removeProjectMember,
 };
