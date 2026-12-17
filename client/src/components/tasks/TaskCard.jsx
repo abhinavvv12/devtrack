@@ -1,5 +1,18 @@
 
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import api from "../../services/api";
+
 export default function TaskCard({ task, onStatusChange, onDelete }) {
+  const { projectId } = useParams();
+
+  const [members, setMembers] = useState([]);
+  const [assignedTo, setAssignedTo] = useState(
+    task.assignedTo?._id || task.assignedTo || ""
+  );
+  const [assignmentLoading, setAssignmentLoading] = useState(false);
+  const [error, setError] = useState("");
+
   const priorityStyles = {
     low: "bg-green-100 text-green-700",
     medium: "bg-yellow-100 text-yellow-700",
@@ -10,6 +23,52 @@ export default function TaskCard({ task, onStatusChange, onDelete }) {
     todo: "bg-gray-100 text-gray-700",
     "in-progress": "bg-blue-100 text-blue-700",
     done: "bg-green-100 text-green-700",
+  };
+
+  // Fetch project members
+  useEffect(() => {
+    const fetchMembers = async () => {
+      try {
+        const response = await api.get(`/projects/${projectId}`);
+
+        setMembers(response.data.project.members || []);
+      } catch (err) {
+        setError("Unable to load team members.");
+      }
+    };
+
+    fetchMembers();
+  }, [projectId]);
+
+  // Keep assignment in sync with refreshed task data
+  useEffect(() => {
+    setAssignedTo(task.assignedTo?._id || task.assignedTo || "");
+  }, [task.assignedTo]);
+
+  // Change task assignment
+  const handleAssignmentChange = async (e) => {
+    const newAssigneeId = e.target.value;
+
+    try {
+      setAssignmentLoading(true);
+      setError("");
+
+      await api.put(
+        `/projects/${projectId}/tasks/${task._id}`,
+        {
+          assignedTo: newAssigneeId || null,
+        }
+      );
+
+      setAssignedTo(newAssigneeId);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Unable to update task assignment."
+      );
+    } finally {
+      setAssignmentLoading(false);
+    }
   };
 
   return (
@@ -54,10 +113,6 @@ export default function TaskCard({ task, onStatusChange, onDelete }) {
               ? new Date(task.dueDate).toLocaleDateString()
               : "Not set"}
           </p>
-
-          <p className="text-xs text-gray-500">
-            Assigned to: {task.assignedTo?.name || "Unassigned"}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -81,6 +136,44 @@ export default function TaskCard({ task, onStatusChange, onDelete }) {
             Delete
           </button>
         </div>
+      </div>
+
+      {/* Task assignment */}
+      <div className="mt-4 border-t border-gray-100 pt-4">
+        <label
+          htmlFor={`assignee-${task._id}`}
+          className="mb-2 block text-xs font-semibold text-gray-600"
+        >
+          Assigned To
+        </label>
+
+        <select
+          id={`assignee-${task._id}`}
+          value={assignedTo}
+          onChange={handleAssignmentChange}
+          disabled={assignmentLoading}
+          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 disabled:opacity-60"
+        >
+          <option value="">Unassigned</option>
+
+          {members.map((member) => (
+            <option key={member._id} value={member._id}>
+              {member.name} ({member.email})
+            </option>
+          ))}
+        </select>
+
+        {assignmentLoading && (
+          <p className="mt-2 text-xs text-indigo-600">
+            Updating assignment...
+          </p>
+        )}
+
+        {error && (
+          <p className="mt-2 text-xs text-red-600">
+            {error}
+          </p>
+        )}
       </div>
     </div>
   );
