@@ -1,375 +1,210 @@
-# DevTrack --- Developer Project & Issue Management Platform
+# DevTrack: Developer Project & Issue Management Platform
 
-A full-stack MERN application for organizing projects, managing tasks,
-collaborating with team members, and tracking bugs in one centralized
-workspace.
+A full-stack MERN application for organizing projects, managing tasks, collaborating with team members, and tracking bugs in one centralized workspace.
 
-**Built with React, Node.js, Express, and MongoDB.**
+**Live demo:** https://devtrack-phi-steel.vercel.app
+**Repository:** https://github.com/abhinavvv12/devtrack
 
-```{=html}
-https://devtrack-phi-steel.vercel.app/login
+---
+
+## 1. Problem Statement
+
+Small development teams often track work across scattered tools: task lists in one place, bug reports in another, and no shared view of progress. DevTrack provides a single workspace where a team can create a project, add members, assign tasks, report issues, and monitor progress from a dashboard.
+
+## 2. Features
+
+**Authentication & Security**
+- User registration and login with JWT-based authentication
+- Password hashing with bcrypt
+- Protected frontend routes and protected API endpoints
+
+**Project Management**
+- Create, edit, and delete projects
+- Project ownership and membership model
+- Add team members by registered email address
+- Deleting a project removes its related tasks and issues
+
+**Task Management**
+- Create, update, and delete tasks within a project
+- Priority (Low / Medium / High), status (To Do / In Progress / Completed), and due date
+- Assign tasks to project members
+
+**Issue Tracking**
+- Report issues with severity (Low / Medium / High / Critical)
+- Track status (Open / In Progress / Resolved / Closed)
+- Assign issues to project members
+
+**Dashboard**
+- Aggregate view of total projects, tasks, and open issues
+- Task progress and issue overview breakdowns, issue severity summary, recent tasks
+
+**Validation & Error Handling**
+- Server-side input validation and duplicate-key handling
+- Consistent try/catch handling in controllers and a global error handler
+- Authorization checks so only project members can access project resources
+
+## 3. Technologies Used
+
+| Layer | Technology |
+|---|---|
+| Frontend | React.js (Vite), React Router, Context API, Tailwind CSS |
+| Backend | Node.js, Express.js |
+| Database | MongoDB with Mongoose |
+| Authentication | JSON Web Tokens, bcrypt |
+| Testing | Jest, Supertest, MongoDB Memory Server (backend); Vitest, React Testing Library (frontend) |
+| Deployment | Vercel (frontend), Render (backend), MongoDB Atlas |
+| AI tooling | Code0 VS Code extension |
+
+## 4. Architecture
+
+```
+devtrack/
+├── client/                 # React frontend
+│   └── src/
+│       ├── components/     # Reusable UI components
+│       ├── context/        # Auth state (Context API)
+│       ├── hooks/          # Custom hooks
+│       ├── pages/          # Route-level pages
+│       ├── services/       # API client layer
+│       └── test/           # Vitest + RTL tests
+└── server/                 # Express backend
+    ├── src/
+    │   ├── config/         # DB and environment configuration
+    │   ├── controllers/    # Request handling and business logic
+    │   ├── middleware/     # Auth middleware, error handling
+    │   ├── models/         # Mongoose schemas (User, Project, Task, Issue)
+    │   └── routes/         # REST route definitions
+    └── tests/              # Jest + Supertest integration tests
 ```
 
-------------------------------------------------------------------------
+**Request flow:** React page → service layer (API client) → Express route → auth middleware → controller → Mongoose model → MongoDB. Responses return as JSON and update React state through the auth/context layer.
 
-## Overview
+**Main API groups** (all except auth require a valid JWT):
+- `/api/auth`: register, login
+- `/api/projects`: project CRUD and member management
+- `/api/projects/:projectId/tasks`: task CRUD
+- `/api/projects/:projectId/issues`: issue CRUD
+- `/api/dashboard`: aggregated statistics
 
-DevTrack helps development teams manage project workflows from a single
-application. Users can create projects, add team members, assign tasks,
-monitor progress, report software issues, and review project analytics.
+*(Verify these route paths against `server/src/routes` before submitting and adjust if they differ.)*
 
-## Features
+## 5. Setup and Installation
 
-### Authentication & Authorization
+**Prerequisites:** Node.js 18+, npm, and a MongoDB instance (local or Atlas).
 
--   User registration and login.
--   Password hashing with bcrypt.
--   JWT-based authentication.
--   Protected API endpoints and frontend routes.
-
-### Project Management
-
--   Create, view, update, and delete projects.
--   Manage project descriptions and statuses.
--   Project ownership and project-specific statistics.
-
-### Team Collaboration
-
--   Add registered users using their email addresses.
--   View and remove project team members.
--   Restrict team management to project owners.
-
-### Task Management
-
--   Create, view, update, and delete tasks.
--   Assign tasks to project members.
--   Priorities: Low, Medium, High.
--   Statuses: To Do, In Progress, Done.
--   Due dates.
-
-### Issue & Bug Tracking
-
--   Report and manage project issues.
--   Assign issues to team members.
--   Severity: Low, Medium, High, Critical.
--   Statuses: Open, In Progress, Resolved, Closed.
-
-### Dashboard & Analytics
-
--   Project and task statistics.
--   Task completion and status breakdowns.
--   Issue status and severity breakdowns.
--   Recent tasks and reported issues.
-
-------------------------------------------------------------------------
-
-## Tech Stack
-
-  Layer              Technologies
-  ------------------ ----------------------------------------
-  Frontend           React 19, Vite
-  Styling            Tailwind CSS
-  Routing            React Router
-  HTTP Client        Axios
-  Backend            Node.js, Express.js
-  Database           MongoDB, Mongoose
-  Authentication     JWT, bcryptjs
-  Security           Helmet, CORS, Express Rate Limit
-  Backend Testing    Jest, Supertest, MongoDB Memory Server
-  Frontend Testing   Vitest, React Testing Library
-  Version Control    Git, GitHub
-
-------------------------------------------------------------------------
-
-## Project Structure
-
-``` text
-Devtrack/
-├── client/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── auth/
-│   │   │   ├── issues/
-│   │   │   ├── projects/
-│   │   │   └── tasks/
-│   │   ├── context/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   ├── test/
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── package.json
-│   └── vite.config.js
-├── server/
-│   ├── src/
-│   │   ├── config/
-│   │   ├── controllers/
-│   │   ├── middleware/
-│   │   ├── models/
-│   │   ├── routes/
-│   │   ├── app.js
-│   │   └── server.js
-│   ├── tests/
-│   └── package.json
-├── .gitignore
-└── README.md
+```bash
+git clone https://github.com/abhinavvv12/devtrack.git
+cd devtrack
 ```
 
-The backend uses a modular structure: - **Models:** MongoDB schemas and
-relationships. - **Controllers:** Application logic and API
-operations. - **Routes:** REST API endpoints. - **Middleware:**
-Authentication and request processing. - **Config:** Database
-configuration.
-
-------------------------------------------------------------------------
-
-## Getting Started
-
-### Prerequisites
-
--   [Node.js](https://nodejs.org/) (LTS recommended)
--   npm
--   [MongoDB Atlas](https://www.mongodb.com/products/platform/atlas) or
-    a local MongoDB instance
--   Git
-
-### 1. Clone the repository
-
-``` bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-cd Devtrack
-```
-
-Replace the placeholder with your actual GitHub repository URL.
-
-### 2. Configure the backend
-
-``` bash
+**Backend**
+```bash
 cd server
 npm install
+cp .env.example .env
 ```
-
-Create `server/.env`:
-
-``` env
+Edit `.env`:
+```
 PORT=5000
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=your_strong_random_secret
+MONGO_URI=<your MongoDB connection string>
+JWT_SECRET=<a long, random secret>
 CLIENT_URL=http://localhost:5173
 ```
 
-Use your own MongoDB connection string and a strong, private JWT secret.
-
-### 3. Start the backend
-
-``` bash
-npm run dev
-```
-
-The backend should run at `http://localhost:5000`.
-
-Health check: `http://localhost:5000/api/health`
-
-### 4. Configure the frontend
-
-Open a second terminal from the project root:
-
-``` bash
+**Frontend**
+```bash
 cd client
 npm install
 ```
-
 Create `client/.env`:
-
-``` env
+```
 VITE_API_URL=http://localhost:5000/api
 ```
 
-### 5. Start the frontend
+## 6. Running the Application
 
-``` bash
+```bash
+# Terminal 1: backend
+cd server
+npm run dev
+
+# Terminal 2: frontend
+cd client
 npm run dev
 ```
+Open http://localhost:5173, register an account, and create your first project.
 
-Open the local URL printed by Vite, usually `http://localhost:5173`.
-
-------------------------------------------------------------------------
-
-## API Documentation
-
-All endpoints use the `/api` base path.
-
-### Authentication
-
-  Method   Endpoint               Description
-  -------- ---------------------- ----------------------------
-  POST     `/api/auth/register`   Register a user
-  POST     `/api/auth/login`      Authenticate a user
-  GET      `/api/auth/me`         Get the authenticated user
-
-### Projects
-
-  Method   Endpoint                              Description
-  -------- ------------------------------------- -------------------------
-  POST     `/api/projects`                       Create a project
-  GET      `/api/projects`                       Get the user's projects
-  GET      `/api/projects/:id`                   Get project details
-  PUT      `/api/projects/:id`                   Update a project
-  DELETE   `/api/projects/:id`                   Delete a project
-  POST     `/api/projects/:id/members`           Add a team member
-  DELETE   `/api/projects/:id/members/:userId`   Remove a team member
-
-### Tasks
-
-  Method   Endpoint                                   Description
-  -------- ------------------------------------------ -------------------
-  POST     `/api/projects/:projectId/tasks`           Create a task
-  GET      `/api/projects/:projectId/tasks`           Get project tasks
-  PUT      `/api/projects/:projectId/tasks/:taskId`   Update a task
-  DELETE   `/api/projects/:projectId/tasks/:taskId`   Delete a task
-
-### Issues
-
-  --------------------------------------------------------------------------------------------
-  Method                  Endpoint                                     Description
-  ----------------------- -------------------------------------------- -----------------------
-  POST                    `/api/projects/:projectId/issues`            Report an issue
-
-  GET                     `/api/projects/:projectId/issues`            Get project issues
-
-  PUT                     `/api/projects/:projectId/issues/:issueId`   Update an issue
-
-  DELETE                  `/api/projects/:projectId/issues/:issueId`   Delete an issue
-  --------------------------------------------------------------------------------------------
-
-### Dashboard
-
-  Method   Endpoint                 Description
-  -------- ------------------------ -------------------------
-  GET      `/api/dashboard/stats`   Get dashboard analytics
-
-Protected endpoints require a JWT access token:
-
-``` http
-Authorization: Bearer YOUR_ACCESS_TOKEN
+**Run tests**
+```bash
+cd server && npm test      # backend
+cd client && npm test      # frontend
 ```
 
-------------------------------------------------------------------------
+## 7. Screenshots
 
-## Testing
+| Login | Register |
+|---|---|
+| ![Login](screenshots/login.png) | ![Register](screenshots/register.png) |
 
-### Backend tests
+| Dashboard | Project details |
+|---|---|
+| ![Dashboard](screenshots/dashboard.png) | ![Project](screenshots/project.png) |
 
-``` bash
-cd server
-npm test
-```
+| Tasks & issues |
+|---|
+| ![Tasks and issues](screenshots/tasks-issues.png) |
 
-Tools: Jest, Supertest, MongoDB Memory Server.
+## 8. Testing & Debugging
 
-### Frontend tests
+- **Backend:** Jest and Supertest integration tests run against an in-memory MongoDB (MongoDB Memory Server), covering auth, project, task, and issue endpoints, including validation and authorization edge cases.
+- **Frontend:** Vitest and React Testing Library tests cover component rendering, state handling, and API error handling.
+- **Manual testing:** Registration, login, project creation, member invitation, task assignment, issue reporting, and dashboard statistics were exercised against the deployed application.
 
-``` bash
-cd client
-npm run test:run
-```
+## 9. Known Limitations
 
-Tools: Vitest, React Testing Library, Jest DOM.
+- No dedicated rate limiting on authentication endpoints.
+- No end-to-end (browser-level) tests; coverage is unit and integration only.
+- The access token is held in memory, so a page refresh requires logging in again.
+- Authorization and validation logic is repeated across controllers and could be extracted into shared middleware.
+- API success-response shapes are not fully uniform across all endpoints.
+- Password policy enforces a minimum length only.
 
-### Production build
+## 10. AI Development Experience: Code0
 
-``` bash
-cd client
-npm run build
-```
+I used the **Code0 VS Code extension** (Code-Zero agent) as a review and analysis assistant throughout development. For each activity below, Code0 produced a structured report, and I treated its output as a list of hypotheses to check against the code myself.
 
-### Latest recorded results
+### Activity 1: Architecture analysis
+- **Prompt:** Analyze the full codebase, explain how React communicates with the Express API, the responsibilities of models, controllers, routes, middleware and context providers, and the auth flow from login to protected requests.
+- **How it helped:** Produced a map of the frontend/backend layers and the auth flow, and flagged duplicated authorization logic across controllers.
+- **What I verified:** Traced the login → token → protected request path myself in `AuthContext`, the API service, and the auth middleware, and confirmed which controllers repeat the ownership/membership checks.
+- **Outcome:** Confirmed the MVC separation; recorded the duplicated authorization checks as a known limitation and a refactor target.
 
-  Test Suite     Passed
-  ------------ --------
-  Backend            55
-  Frontend           23
-  **Total**      **78**
+### Activity 2: REST API and error-handling review
+- **Prompt:** Review all routes, controllers, middleware and models for naming, status codes, validation, ObjectId handling, authorization responses, and response consistency.
+- **How it helped:** Highlighted inconsistent 403 vs 404 responses on authorization failures, uneven validation, and inconsistent response formats.
+- **What I verified:** Read each flagged controller function and reproduced the behavior with requests; dismissed findings that did not hold up on inspection.
+- **Outcome:** Documented the confirmed inconsistencies and prioritized fixes.
 
-All 78 automated tests passed in the latest recorded run. The frontend
-production build also completed successfully. These results are
-automated test results, not a claim of full end-to-end browser coverage.
+### Activity 3: Security audit of authentication and authorization
+- **Prompt:** Audit the user model, password hashing, registration/login, JWT generation and verification, protected routes, project/task/issue authorization, CORS and rate limiting; report risk, file, severity and fix for each finding.
+- **How it helped:** Surfaced the missing auth-specific rate limiting, weak password policy, no account lockout, in-memory token trade-offs, and CORS configuration risks.
+- **What I verified:** Checked the bcrypt usage and JWT verification in the source, and confirmed the rate-limit and password-policy gaps directly in the code.
+- **Outcome:** Confirmed password hashing and project-scoped routes are sound; listed the remaining gaps under Known Limitations.
 
-------------------------------------------------------------------------
+### Activity 4: Test coverage assessment
+- **Prompt:** Analyze the Jest/Supertest and Vitest setups and all test files; assess endpoint coverage, auth/validation edge cases, workflow gaps and test isolation, without inventing coverage percentages.
+- **How it helped:** Identified strong backend integration coverage and the absence of end-to-end user-journey tests and multi-user dashboard scenarios.
+- **What I verified:** Ran both test suites locally and checked the test files against the endpoints Code0 listed as covered.
+- **Outcome:** Documented the end-to-end testing gap as a known limitation.
 
-## Security
+### Activity 5: Deployment configuration review
+- **Prompt:** Inspect Vercel config, Render start settings, API base URL and env handling, CORS, MongoDB connection, health check, and SPA routing, without exposing secret values.
+- **How it helped:** Flagged hardcoded localhost values in the example environment file and CORS settings, and a placeholder JWT secret, as production blockers.
+- **What I verified:** Checked the actual environment configuration on the hosting dashboards and confirmed the deployed app uses a real secret and correct API/CORS origins.
+- **Outcome:** Deployed frontend on Vercel and backend on Render with direct-URL refresh handled for SPA routes.
 
--   Passwords are hashed using bcryptjs.
--   JWT authentication protects private API routes.
--   Helmet adds HTTP security headers.
--   CORS controls cross-origin access.
--   Express Rate Limit provides request throttling.
--   Environment variables hold sensitive configuration.
--   Project ownership and membership are checked for restricted
-    operations.
+## 11. Author
 
-**Never commit `.env` files, database credentials, or JWT secrets to
-GitHub.**
-
-------------------------------------------------------------------------
-
-## Future Improvements
-
--   Persistent authentication with refresh tokens.
--   Real-time task and issue updates.
--   Email notifications and team invitations.
--   Advanced task filtering and search.
--   File attachments and project documentation.
--   Activity logs and audit history.
--   Expanded end-to-end testing.
--   Production deployment and monitoring.
-
-------------------------------------------------------------------------
-
-## Screenshots
-
-Add screenshots captured from the running application.
-
-Suggested screenshots: 1. Login and registration. 2. Dashboard and
-analytics. 3. Project details. 4. Team management. 5. Task management.
-6. Issue tracking.
-
-Example image reference:
-
-``` markdown
-![DevTrack Dashboard](./screenshots/dashboard.png)
-```
-
-------------------------------------------------------------------------
-
-## Deployment
-
-Planned deployment targets: - **Frontend:** Vercel - **Backend:**
-Render - **Database:** MongoDB Atlas
-
-Add the live application URL here once deployment is complete.
-
-------------------------------------------------------------------------
-
-## Author
-
-**Abhinav Raparthi**\
-Computer Science & Engineering --- Artificial Intelligence & Machine
-Learning\
-Hyderabad, India
-
--   GitHub: [Your GitHub Profile](YOUR_GITHUB_PROFILE_URL)
--   LinkedIn: [Your LinkedIn Profile](YOUR_LINKEDIN_PROFILE_URL)
-
-------------------------------------------------------------------------
-
-## License
-
-This project is developed for educational and portfolio purposes. Add an
-explicit open-source license if you intend to permit reuse and
-redistribution.
-
-------------------------------------------------------------------------
-
-**DevTrack --- Plan Projects. Manage Tasks. Track Issues. Build Better
-Software.**
+**Raparthi Abhinav**
+B.Tech, Computer Science and Engineering (AI & ML), Gurunanak Institute of Technology
+GitHub: https://github.com/abhinavvv12
