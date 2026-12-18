@@ -152,7 +152,7 @@ cd client && npm test      # frontend
 
 | Tasks & issues |
 |---|
-| ![Tasks and issues](screenshots/tasks and Issues.jpeg) |
+| ![Tasks and issues](screenshots/tasks-issues.jpeg) |
 
 ## 8. Testing & Debugging
 
