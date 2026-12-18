@@ -144,15 +144,15 @@ cd client && npm test      # frontend
 
 | Login | Register |
 |---|---|
-| ![Login](screenshots/login.png) | ![Register](screenshots/register.png) |
+| ![Login](screenshots/Login.jpeg) | ![Register](screenshots/Register.jpeg) |
 
 | Dashboard | Project details |
 |---|---|
-| ![Dashboard](screenshots/dashboard.png) | ![Project](screenshots/project.png) |
+| ![Dashboard](screenshots/dashboard.jpeg) | ![Project](screenshots/project.jpeg) |
 
 | Tasks & issues |
 |---|
-| ![Tasks and issues](screenshots/tasks-issues.png) |
+| ![Tasks and issues](screenshots/tasks and Issues.jpeg) |
 
 ## 8. Testing & Debugging
 
